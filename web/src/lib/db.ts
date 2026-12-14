@@ -944,6 +944,13 @@ export async function updateIncident(
   return mapIncident(updated);
 }
 
+/** Permanently delete one behavior entry owned by the teacher. */
+export async function deleteIncident(teacherId: string, incidentId: string): Promise<void> {
+  const { incidents } = await connect();
+  const result = await incidents.deleteOne({ _id: incidentId, teacherId });
+  if (!result.deletedCount) throw new Error("Entry not found.");
+}
+
 /**
  * Import a batch of parsed students into a class.
  *

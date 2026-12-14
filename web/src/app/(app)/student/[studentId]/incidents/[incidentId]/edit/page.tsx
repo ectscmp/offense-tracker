@@ -1,8 +1,10 @@
-import { ArrowLeft, Pencil } from "lucide-react";
+import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { deleteIncidentAction } from "@/app/actions";
 import { Avatar } from "@/components/avatar";
 import { BehaviorForm } from "@/components/behavior-form";
+import { ConfirmForm } from "@/components/confirm-form";
 import { classLabel, formatRelativeDay, nameOf } from "@/lib/format";
 import {
   getBehaviors,
@@ -98,6 +100,28 @@ export default async function EditIncidentPage({
               requireOtherNote={settings.requireOtherNote}
               incident={incident}
             />
+          </section>
+
+          <section className="mt-8 rounded-2xl border border-line bg-surface p-4">
+            <div className="flex items-center gap-2">
+              <Trash2 size={16} className="text-concern" />
+              <h2 className="text-sm font-extrabold">Delete entry</h2>
+            </div>
+            <p className="mt-1.5 text-[11px] leading-5 text-muted">
+              Permanently removes this entry and its behaviors from {nameOf(student)}’s history
+              and reports. This cannot be undone.
+            </p>
+            <ConfirmForm
+              action={deleteIncidentAction}
+              confirmMessage={`Delete this entry for ${nameOf(student)}? This cannot be undone.`}
+              hidden={{ incidentId: incident.id }}
+              className="mt-3"
+            >
+              <button className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-concern/30 bg-concern-soft text-xs font-bold text-concern">
+                <Trash2 size={16} />
+                Delete entry
+              </button>
+            </ConfirmForm>
           </section>
         </div>
       </div>

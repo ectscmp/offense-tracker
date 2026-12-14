@@ -19,6 +19,7 @@ import {
   createClass,
   createIncident,
   deleteClass,
+  deleteIncident,
   getBehaviors,
   getIncident,
   getSettings,
@@ -404,4 +405,23 @@ export async function updateIncidentAction(
   revalidatePath("/reports");
   revalidatePath(`/student/${incident.studentId}`);
   redirect(`/student/${incident.studentId}?updated=1`);
+}
+
+/** Permanently delete a saved behavior entry and return to the student profile. */
+export async function deleteIncidentAction(formData: FormData) {
+  const teacher = await getCurrentTeacher();
+  if (!teacher) throw new Error("Unauthorized");
+
+  const incidentId = String(formData.get("incidentId") ?? "");
+  if (!incidentId) redirect("/home");
+  const incident = await getIncident(teacher.id, incidentId);
+  if (!incident) redirect("/roster");
+
+  await deleteIncident(teacher.id, incidentId);
+
+  revalidatePath("/home");
+  revalidatePath("/roster");
+  revalidatePath("/reports");
+  revalidatePath(`/student/${incident.studentId}`);
+  redirect(`/student/${incident.studentId}?deleted=1`);
 }

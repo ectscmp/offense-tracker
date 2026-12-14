@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2, Clock3, History, Pencil, Printer } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock3, History, Pencil, Printer, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Avatar } from "@/components/avatar";
@@ -25,13 +25,13 @@ export default async function StudentPage({
   searchParams,
 }: {
   params: Promise<{ studentId: string }>;
-  searchParams: Promise<{ updated?: string }>;
+  searchParams: Promise<{ updated?: string; deleted?: string }>;
 }) {
   const teacher = await getCurrentTeacher();
   if (!teacher) redirect("/login");
 
   const { studentId } = await params;
-  const { updated } = await searchParams;
+  const { updated, deleted } = await searchParams;
   const student = await getStudent(teacher.id, studentId);
   if (!student) notFound();
 
@@ -84,6 +84,12 @@ export default async function StudentPage({
           <div className="mt-4 flex items-center gap-2 rounded-2xl border border-positive/30 bg-positive-soft px-3 py-2.5 text-xs font-bold text-positive">
             <CheckCircle2 size={16} />
             Entry updated
+          </div>
+        ) : null}
+        {deleted ? (
+          <div className="mt-4 flex items-center gap-2 rounded-2xl border border-concern/30 bg-concern-soft px-3 py-2.5 text-xs font-bold text-concern">
+            <Trash2 size={16} />
+            Entry deleted
           </div>
         ) : null}
         <div className="xl:mt-6 xl:grid xl:grid-cols-[minmax(0,1.1fr)_minmax(340px,0.9fr)] xl:items-start xl:gap-8">

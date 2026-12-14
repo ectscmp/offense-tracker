@@ -983,6 +983,17 @@ export async function updateIncident(
   });
 }
 
+/** Permanently delete one behavior entry owned by the teacher. */
+export async function deleteIncident(teacherId: string, incidentId: string): Promise<void> {
+  await mutate((data) => {
+    const index = data.incidents.findIndex(
+      (candidate) => candidate.id === incidentId && candidate.teacherId === teacherId,
+    );
+    if (index === -1) throw new Error("Entry not found.");
+    data.incidents.splice(index, 1);
+  });
+}
+
 /**
  * Import parsed students into a class.
  *

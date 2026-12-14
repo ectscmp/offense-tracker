@@ -84,6 +84,8 @@ export const createIncident = store.createIncident;
 export const getIncident = store.getIncident;
 /** Update an existing behavior entry's behaviors, note, severity, and time. */
 export const updateIncident = store.updateIncident;
+/** Permanently delete one behavior entry owned by the teacher. */
+export const deleteIncident = store.deleteIncident;
 /** Insert or enroll a batch of parsed students, returning counts by outcome. */
 export const addStudentsBulk = store.addStudentsBulk;
 /** Add a single student by delegating to the bulk importer. */
