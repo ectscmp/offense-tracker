@@ -6,7 +6,7 @@ import { CopyButton } from "@/components/copy-button";
 import { DateRangeControls } from "@/components/date-range-controls";
 import { EmptyState } from "@/components/empty-state";
 import { resolveDateRange, type RangeParams } from "@/lib/date-range";
-import { nameOf } from "@/lib/format";
+import { formatDay, formatTime, nameOf } from "@/lib/format";
 import { buildGradebookGroups, gradebookText } from "@/lib/gradebook";
 import { getClassCounts, getClasses, getReport, getSelectedClass } from "@/lib/store";
 import { getCurrentTeacher } from "@/lib/session";
@@ -43,6 +43,7 @@ export default async function ReportsPage({
   const gradebookGroups = buildGradebookGroups(report.log);
   const gradebookEntries = gradebookGroups.reduce((total, group) => total + group.lines.length, 0);
   const allGradebookText = gradebookText(gradebookGroups);
+  const gradebookByStudent = new Map(gradebookGroups.map((group) => [group.student.id, group]));
 
   return (
     <main className="px-5 pb-8 pt-7 lg:px-10 lg:pb-12 lg:pt-10">
@@ -164,24 +165,89 @@ export default async function ReportsPage({
           </section>
 
           <section className="mt-6">
-            <h2 className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted">
-              Students
-            </h2>
+            <div className="mb-2 flex items-baseline justify-between gap-2">
+              <h2 className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted">
+                Students
+              </h2>
+              <span className="text-[10px] font-semibold text-muted-2">
+                Tap a student to see offenses
+              </span>
+            </div>
             <div className="space-y-2">
-              {report.studentRows.map((student) => (
-                <Link
-                  key={student.id}
-                  href={`/student/${student.id}`}
-                  className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 transition-colors hover:border-line-strong hover:bg-surface-2"
-                >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-soft text-[10px] font-extrabold text-brand">
-                    {student.firstName.charAt(0)}
-                    {student.lastName.charAt(0)}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-xs font-bold">{nameOf(student)}</span>
-                  <span className="text-xs font-bold text-muted">{student.count}</span>
-                </Link>
-              ))}
+              {report.studentRows.map((student) => {
+                const group = gradebookByStudent.get(student.id);
+                const offenses = group?.lines ?? [];
+                return (
+                  <details
+                    key={student.id}
+                    className="group rounded-2xl border border-line bg-surface transition-colors open:bg-surface"
+                  >
+                    <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl p-3 hover:bg-surface-2">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[10px] font-extrabold text-brand">
+                        {student.firstName.charAt(0)}
+                        {student.lastName.charAt(0)}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-xs font-bold">{nameOf(student)}</span>
+                        <span className="mt-0.5 block truncate text-[10px] font-semibold text-muted">
+                          {offenses.length} {offenses.length === 1 ? "offense" : "offenses"} · ID{" "}
+                          {student.externalId}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-xs font-bold text-muted">{student.count}</span>
+                      <ChevronDown
+                        size={15}
+                        className="shrink-0 text-muted-2 transition-transform group-open:rotate-180"
+                      />
+                    </summary>
+                    <div className="border-t border-line px-3 pb-3 pt-2">
+                      {offenses.length ? (
+                        <>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted">
+                              Offenses · {range.label}
+                            </span>
+                            <CopyButton text={group?.text ?? ""} compact />
+                          </div>
+                          <ul className="mt-2 space-y-1.5">
+                            {offenses.map((offense) => (
+                              <li key={offense.id} className="rounded-xl bg-surface-2 p-2">
+                                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                                  <span className="text-[10px] font-bold text-muted">
+                                    {formatDay(offense.occurredAt)} · {formatTime(offense.occurredAt)}
+                                  </span>
+                                  <span
+                                    className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                                      offense.tone === "concern"
+                                        ? "border-concern/30 bg-concern-soft text-concern"
+                                        : "border-line bg-surface text-muted"
+                                    }`}
+                                  >
+                                    {offense.label}
+                                  </span>
+                                </div>
+                                {offense.note ? (
+                                  <p className="mt-1 text-[11px] leading-5 text-muted">{offense.note}</p>
+                                ) : (
+                                  <p className="mt-1 text-[10px] italic text-muted-2">No note</p>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                          <Link
+                            href={`/student/${student.id}`}
+                            className="mt-2 inline-block text-[10px] font-bold text-brand hover:underline"
+                          >
+                            Open student
+                          </Link>
+                        </>
+                      ) : (
+                        <p className="text-[11px] text-muted">No offenses in this range.</p>
+                      )}
+                    </div>
+                  </details>
+                );
+              })}
             </div>
           </section>
         </div>
