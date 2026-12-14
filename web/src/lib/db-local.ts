@@ -927,6 +927,62 @@ export async function createIncident(input: {
   });
 }
 
+/** Look up one incident owned by the teacher. */
+export async function getIncident(
+  teacherId: string,
+  incidentId: string,
+): Promise<Incident | undefined> {
+  return read((data) => {
+    const incident = data.incidents.find(
+      (candidate) => candidate.id === incidentId && candidate.teacherId === teacherId,
+    );
+    return incident ? toIncident(incident) : undefined;
+  });
+}
+
+/**
+ * Update an existing behavior entry.
+ *
+ * Ownership is enforced by `teacherId`; the student, class, source, and creation
+ * timestamp are preserved. Chosen behaviors are re-snapshotted so totals reflect
+ * the edit. `occurredAt` keeps the current timestamp when omitted.
+ */
+export async function updateIncident(
+  teacherId: string,
+  incidentId: string,
+  input: {
+    behaviors: Behavior[];
+    note: string;
+    severity: string | null;
+    occurredAt?: string;
+  },
+): Promise<Incident> {
+  return mutate((data) => {
+    if (!input.behaviors.length) throw new Error("Choose at least one behavior.");
+
+    const incident = data.incidents.find(
+      (candidate) => candidate.id === incidentId && candidate.teacherId === teacherId,
+    );
+    if (!incident) throw new Error("Entry not found.");
+
+    if (input.occurredAt) {
+      const parsed = new Date(input.occurredAt);
+      if (Number.isNaN(parsed.getTime())) throw new Error("Enter a valid date and time.");
+      incident.occurredAt = parsed.toISOString();
+    }
+
+    incident.note = input.note;
+    incident.severity = input.severity;
+    incident.behaviors = input.behaviors.map((behavior) => ({
+      id: behavior.id,
+      label: behavior.label,
+      tone: behavior.tone,
+      icon: behavior.icon,
+    }));
+    return toIncident(incident);
+  });
+}
+
 /**
  * Import parsed students into a class.
  *

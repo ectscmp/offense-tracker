@@ -20,6 +20,7 @@ import {
   createIncident,
   deleteClass,
   getBehaviors,
+  getIncident,
   getSettings,
   isStudentInClass,
   removeStudentFromClass,
@@ -27,6 +28,7 @@ import {
   restoreClass,
   selectClass,
   updateClass,
+  updateIncident,
   updateStudent,
 } from "@/lib/store";
 import { classLabel } from "@/lib/format";
@@ -334,4 +336,72 @@ export async function saveIncidentAction(
   revalidatePath("/roster");
   revalidatePath(`/student/${studentId}`);
   redirect("/home?saved=1");
+}
+
+/**
+ * Validate and save edits to an existing behavior entry.
+ *
+ * Applies the same enrollment, behavior, note, and severity rules as
+ * `saveIncidentAction`. The entry's student and class are never changed; on
+ * success the teacher returns to the student profile.
+ */
+export async function updateIncidentAction(
+  _previous: IncidentFormState,
+  formData: FormData,
+): Promise<IncidentFormState> {
+  const teacher = await getCurrentTeacher();
+  if (!teacher) return { ok: false, message: "Your session expired. Sign in again." };
+
+  const incidentId = String(formData.get("incidentId") ?? "");
+  if (!incidentId) return { ok: false, message: "Missing entry." };
+  const incident = await getIncident(teacher.id, incidentId);
+  if (!incident) return { ok: false, message: "That entry could not be found." };
+
+  const note = String(formData.get("note") ?? "").trim();
+  const behaviorIds = formData.getAll("behaviors").map(String);
+  if (!behaviorIds.length) return { ok: false, message: "Choose at least one behavior." };
+
+  const available = await getBehaviors(teacher.id);
+  const chosen = available.filter((behavior) => behaviorIds.includes(behavior.id));
+  if (!chosen.length) return { ok: false, message: "Those behaviors are no longer available." };
+
+  const settings = await getSettings(teacher.id);
+  const needsNote = chosen.some(
+    (behavior) => behavior.requiresNote || (behavior.system && settings.requireOtherNote),
+  );
+  if (needsNote && !note) {
+    return { ok: false, message: "Add a note for the behavior that requires context." };
+  }
+
+  const rawSeverity = String(formData.get("severity") ?? "");
+  const severity = settings.showSeverity && ["low", "medium", "high"].includes(rawSeverity)
+    ? rawSeverity
+    : null;
+
+  const rawOccurredAt = String(formData.get("occurredAt") ?? "").trim();
+  let occurredAt: string | undefined;
+  if (rawOccurredAt) {
+    const parsed = new Date(rawOccurredAt);
+    if (Number.isNaN(parsed.getTime())) {
+      return { ok: false, message: "Enter a valid date and time." };
+    }
+    occurredAt = parsed.toISOString();
+  }
+
+  try {
+    await updateIncident(teacher.id, incidentId, {
+      behaviors: chosen,
+      note,
+      severity,
+      occurredAt,
+    });
+  } catch {
+    return { ok: false, message: "Could not save those changes. Try again." };
+  }
+
+  revalidatePath("/home");
+  revalidatePath("/roster");
+  revalidatePath("/reports");
+  revalidatePath(`/student/${incident.studentId}`);
+  redirect(`/student/${incident.studentId}?updated=1`);
 }

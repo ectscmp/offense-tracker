@@ -10,6 +10,8 @@ import type { BehaviorTone, ReportLogEntry, Student } from "./types";
  */
 export type GradebookLine = {
   id: string;
+  /** ID of the incident the line came from, used for edit links. */
+  incidentId: string;
   occurredAt: string;
   label: string;
   note: string;
@@ -76,6 +78,7 @@ export function buildGradebookGroups(log: ReportLogEntry[]): GradebookGroup[] {
     for (const behavior of behaviors) {
       draft.lines.push({
         id: `${incident.id}:${behavior.id}`,
+        incidentId: incident.id,
         occurredAt: incident.occurredAt,
         label: behavior.label,
         note,

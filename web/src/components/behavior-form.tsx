@@ -1,16 +1,21 @@
 "use client";
 
 import { Check, LoaderCircle, Save } from "lucide-react";
-import { useActionState, useState } from "react";
-import { saveIncidentAction, type IncidentFormState } from "@/app/actions";
-import type { Behavior } from "@/lib/types";
+import { useActionState, useState, useSyncExternalStore } from "react";
+import {
+  saveIncidentAction,
+  updateIncidentAction,
+  type IncidentFormState,
+} from "@/app/actions";
+import type { Behavior, Incident } from "@/lib/types";
 
 /**
- * Behavior entry form shown on a student profile.
+ * Behavior entry form shown on a student profile and the entry edit page.
  *
- * The component keeps the selected behavior IDs and note in local state so it
- * can immediately show the note requirement, severity controls, and disabled
- * submit state. Hidden inputs post the selection to `saveIncidentAction`.
+ * The component keeps the selected behavior IDs, note, and edited time in local
+ * state so it can immediately show the note requirement, severity controls, and
+ * disabled submit state. Without an `incident` it creates a new entry through
+ * `saveIncidentAction`; with one it posts edits to `updateIncidentAction`.
  */
 export function BehaviorForm({
   classId,
@@ -18,22 +23,42 @@ export function BehaviorForm({
   behaviors,
   showSeverity,
   requireOtherNote,
+  incident,
 }: {
   classId: string;
   studentId: string;
   behaviors: Behavior[];
   showSeverity: boolean;
   requireOtherNote: boolean;
+  incident?: Incident;
 }) {
   const [state, action, pending] = useActionState<IncidentFormState, FormData>(
-    saveIncidentAction,
+    incident ? updateIncidentAction : saveIncidentAction,
     null,
   );
-  const [selected, setSelected] = useState<string[]>([]);
-  const [note, setNote] = useState("");
+  const [selected, setSelected] = useState<string[]>(() =>
+    incident
+      ? incident.behaviors
+          .map((behavior) => behavior.id)
+          .filter((id) => behaviors.some((behavior) => behavior.id === id))
+      : [],
+  );
+  const [note, setNote] = useState(incident?.note ?? "");
+  const [occurredAt, setOccurredAt] = useState(() =>
+    incident ? toLocalInputValue(incident.occurredAt) : "",
+  );
+  // The datetime-local value depends on the browser's time zone, so only render
+  // the picker after hydration; the hidden ISO value is zone-independent.
+  const hydrated = useSyncExternalStore(subscribeNoop, () => true, () => false);
   const positives = behaviors.filter((behavior) => behavior.tone === "positive");
   const concerns = behaviors.filter((behavior) => behavior.tone === "concern");
   const other = behaviors.find((behavior) => behavior.system);
+
+  const parsedOccurredAt = occurredAt ? new Date(occurredAt) : null;
+  const occurredAtIso =
+    parsedOccurredAt && !Number.isNaN(parsedOccurredAt.getTime())
+      ? parsedOccurredAt.toISOString()
+      : "";
 
   const selectedBehaviors = behaviors.filter((behavior) => selected.includes(behavior.id));
   const needsNote = selectedBehaviors.some(
@@ -50,6 +75,12 @@ export function BehaviorForm({
     <form action={action}>
       <input type="hidden" name="classId" value={classId} />
       <input type="hidden" name="studentId" value={studentId} />
+      {incident ? (
+        <>
+          <input type="hidden" name="incidentId" value={incident.id} />
+          <input type="hidden" name="occurredAt" value={occurredAtIso} />
+        </>
+      ) : null}
 
       <BehaviorGroup title="Positive" behaviors={positives} selected={selected} toggle={toggle} />
       <BehaviorGroup title="Concern" behaviors={concerns} selected={selected} toggle={toggle} />
@@ -128,12 +159,32 @@ export function BehaviorForm({
                 key={value}
                 className="flex h-10 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface text-xs font-bold capitalize text-muted has-[:checked]:border-warn has-[:checked]:bg-warn-soft has-[:checked]:text-warn"
               >
-                <input type="radio" name="severity" value={value} className="sr-only" />
+                <input
+                  type="radio"
+                  name="severity"
+                  value={value}
+                  defaultChecked={incident?.severity === value}
+                  className="sr-only"
+                />
                 {value}
               </label>
             ))}
           </div>
         </fieldset>
+      ) : null}
+
+      {incident && hydrated ? (
+        <label className="mt-5 block">
+          <span className="mb-2 block text-sm font-bold">
+            Date &amp; time <span className="text-xs font-medium text-muted">Optional</span>
+          </span>
+          <input
+            type="datetime-local"
+            value={occurredAt}
+            onChange={(event) => setOccurredAt(event.target.value)}
+            className="h-12 w-full rounded-xl border border-line bg-surface px-3 text-base outline-none focus:border-brand"
+          />
+        </label>
       ) : null}
 
       {state && !state.ok ? (
@@ -149,11 +200,25 @@ export function BehaviorForm({
           className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand text-sm font-bold text-white shadow-lg shadow-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-45"
         >
           {pending ? <LoaderCircle size={18} className="animate-spin" /> : <Save size={18} />}
-          {pending ? "Saving…" : "Save entry"}
+          {pending ? "Saving…" : incident ? "Save changes" : "Save entry"}
         </button>
       </div>
     </form>
   );
+}
+
+/** No-op subscription used with `useSyncExternalStore` for hydration checks. */
+function subscribeNoop() {
+  return () => {};
+}
+
+/** Format an ISO timestamp as the local `datetime-local` input value. */
+function toLocalInputValue(value: string) {
+  const date = new Date(value);
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
+    date.getHours(),
+  )}:${pad(date.getMinutes())}`;
 }
 
 /**

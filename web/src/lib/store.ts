@@ -80,6 +80,10 @@ export const isStudentInClass = store.isStudentInClass;
 export const getStudentClass = store.getStudentClass;
 /** Save one behavior entry and return its ID. */
 export const createIncident = store.createIncident;
+/** Look up one saved behavior entry owned by the teacher. */
+export const getIncident = store.getIncident;
+/** Update an existing behavior entry's behaviors, note, severity, and time. */
+export const updateIncident = store.updateIncident;
 /** Insert or enroll a batch of parsed students, returning counts by outcome. */
 export const addStudentsBulk = store.addStudentsBulk;
 /** Add a single student by delegating to the bulk importer. */

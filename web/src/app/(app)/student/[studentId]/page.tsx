@@ -1,4 +1,4 @@
-import { ArrowLeft, Clock3, History, Pencil, Printer } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock3, History, Pencil, Printer } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Avatar } from "@/components/avatar";
@@ -22,13 +22,16 @@ import { getCurrentTeacher } from "@/lib/session";
  */
 export default async function StudentPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ studentId: string }>;
+  searchParams: Promise<{ updated?: string }>;
 }) {
   const teacher = await getCurrentTeacher();
   if (!teacher) redirect("/login");
 
   const { studentId } = await params;
+  const { updated } = await searchParams;
   const student = await getStudent(teacher.id, studentId);
   if (!student) notFound();
 
@@ -77,6 +80,12 @@ export default async function StudentPage({
       </header>
 
       <div className="px-5 lg:px-10">
+        {updated ? (
+          <div className="mt-4 flex items-center gap-2 rounded-2xl border border-positive/30 bg-positive-soft px-3 py-2.5 text-xs font-bold text-positive">
+            <CheckCircle2 size={16} />
+            Entry updated
+          </div>
+        ) : null}
         <div className="xl:mt-6 xl:grid xl:grid-cols-[minmax(0,1.1fr)_minmax(340px,0.9fr)] xl:items-start xl:gap-8">
           <div className="min-w-0">
             <section className="mt-4 flex items-center gap-3 rounded-3xl border border-line bg-surface p-4 xl:mt-0">
@@ -122,6 +131,13 @@ export default async function StudentPage({
                       <span className="text-[11px] font-bold">
                         {formatRelativeDay(incident.occurredAt)}
                       </span>
+                      <Link
+                        href={`/student/${student.id}/incidents/${incident.id}/edit`}
+                        aria-label={`Edit entry from ${formatRelativeDay(incident.occurredAt)}`}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2 text-muted transition-colors hover:border-line-strong hover:text-brand"
+                      >
+                        <Pencil size={13} />
+                      </Link>
                     </div>
                     <div className="mt-2 flex flex-wrap gap-1">
                       {incident.behaviors.map((behavior) => (

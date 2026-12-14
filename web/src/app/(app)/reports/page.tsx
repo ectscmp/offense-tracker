@@ -1,4 +1,4 @@
-import { BarChart3, ChevronDown, ClipboardList, UsersRound } from "lucide-react";
+import { BarChart3, ChevronDown, ClipboardList, Pencil, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ClassSwitcher } from "@/components/class-switcher";
@@ -213,8 +213,17 @@ export default async function ReportsPage({
                             {offenses.map((offense) => (
                               <li key={offense.id} className="rounded-xl bg-surface-2 p-2">
                                 <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                                  <span className="text-[10px] font-bold text-muted">
-                                    {formatDay(offense.occurredAt)} · {formatTime(offense.occurredAt)}
+                                  <span className="flex items-center gap-1.5">
+                                    <span className="text-[10px] font-bold text-muted">
+                                      {formatDay(offense.occurredAt)} · {formatTime(offense.occurredAt)}
+                                    </span>
+                                    <Link
+                                      href={`/student/${student.id}/incidents/${offense.incidentId}/edit`}
+                                      aria-label={`Edit ${offense.label} entry for ${nameOf(student)}`}
+                                      className="flex h-6 w-6 items-center justify-center rounded-full border border-line bg-surface text-muted transition-colors hover:border-line-strong hover:text-brand"
+                                    >
+                                      <Pencil size={11} />
+                                    </Link>
                                   </span>
                                   <span
                                     className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${

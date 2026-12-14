@@ -881,6 +881,69 @@ export async function createIncident(input: {
   return id;
 }
 
+/** Look up one incident owned by the teacher. */
+export async function getIncident(
+  teacherId: string,
+  incidentId: string,
+): Promise<Incident | undefined> {
+  const { incidents } = await connect();
+  const doc = await incidents.findOne({ _id: incidentId, teacherId });
+  return doc ? mapIncident(doc) : undefined;
+}
+
+/**
+ * Update an existing behavior entry.
+ *
+ * Ownership is enforced by `teacherId`; the student, class, source, and creation
+ * timestamp are preserved. Chosen behaviors are re-snapshotted so historical
+ * totals reflect the edit. `occurredAt` keeps the current timestamp when omitted.
+ */
+export async function updateIncident(
+  teacherId: string,
+  incidentId: string,
+  input: {
+    behaviors: Behavior[];
+    note: string;
+    severity: string | null;
+    occurredAt?: string;
+  },
+): Promise<Incident> {
+  if (!input.behaviors.length) throw new Error("Choose at least one behavior.");
+
+  const { incidents } = await connect();
+  const existing = await incidents.findOne({ _id: incidentId, teacherId });
+  if (!existing) throw new Error("Entry not found.");
+
+  let occurredAt = existing.occurredAt;
+  if (input.occurredAt) {
+    const parsed = new Date(input.occurredAt);
+    if (Number.isNaN(parsed.getTime())) throw new Error("Enter a valid date and time.");
+    occurredAt = parsed;
+  }
+
+  const result = await incidents.updateOne(
+    { _id: incidentId, teacherId },
+    {
+      $set: {
+        occurredAt,
+        note: input.note,
+        severity: input.severity,
+        behaviors: input.behaviors.map((behavior) => ({
+          id: behavior.id,
+          label: behavior.label,
+          tone: behavior.tone,
+          icon: behavior.icon,
+        })),
+      },
+    },
+  );
+  if (!result.matchedCount) throw new Error("Entry not found.");
+
+  const updated = await incidents.findOne({ _id: incidentId, teacherId });
+  if (!updated) throw new Error("Entry not found.");
+  return mapIncident(updated);
+}
+
 /**
  * Import a batch of parsed students into a class.
  *
